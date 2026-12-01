@@ -115,7 +115,7 @@ They keep the rules that applied before. In particular, `/login` still requires 
 |-----------|-------|
 | Log in | `/login`, gRPC `Login`, `/admin` `login` |
 | Version check | gRPC `CheckVersion` |
-| Health | `/health` (without `?all`), gRPC `grpc.health.v1.Health` |
+| Health | `/health` (without `?all`), gRPC `grpc.health.v1.Health` (see [gRPC health service](../admin-tasks/check-cluster-health.md#grpc-health-service)) |
 | GraphQL readiness | `/probe/graphql` |
 
 :::caution
