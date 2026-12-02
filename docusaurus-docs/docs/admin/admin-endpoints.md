@@ -6,6 +6,8 @@ The [Admin Tasks](./admin-tasks/index.md) section provides detailed guides for c
 
 Dgraph provides administrative endpoints on both Alpha and Zero nodes.
 
+Alpha also serves the standard gRPC health service, `grpc.health.v1.Health`, on its gRPC port (`9080`). See [gRPC health service](./admin-tasks/check-cluster-health.md#grpc-health-service).
+
 ## Alpha HTTP Endpoints (port 8080)
 
 Dgraph Alpha exposes the following HTTP endpoints on port `8080` (plus optional port offset):
@@ -15,7 +17,7 @@ Dgraph Alpha exposes the following HTTP endpoints on port `8080` (plus optional 
 - **`/admin/shutdown`** - Shutdown a single Alpha node
 - **`/alter`** - Apply schema updates and drop predicates
 - **`/login`** - Authenticate ACL users
-- **`/health`** - Health status
+- **`/health`** - Health status. Returns `503` while the Alpha isn't ready to serve requests. Add `?live` to skip that check, for liveness probes.
 - **`/health?all`** - Health status of all servers in the cluster
 - **`/state`** - Returns information about the nodes that are part of the cluster. This includes information about the size of predicates and which groups they belong to.
 
@@ -63,7 +65,7 @@ The GraphQL Admin API provides an alternative way to perform the same administra
 
 - **`updateGQLSchema`** - Update the Dgraph cluster to serve the input schema. This may change the GraphQL schema, the types and predicates in the Dgraph schema, and cause indexes to be recomputed.
 - **`export`** - Start an export of all data in the cluster. Export format should be 'rdf' (the default if no format is given), or 'json'.
-- **`draining`** - Set (or unset) the cluster draining mode. In draining mode no further requests are served.
+- **`draining`** - Set (or unset) the cluster draining mode. In draining mode no further requests are served: gRPC requests fail with status code `Unavailable`, and clients can safely retry them on another Alpha. See [When an Alpha isn't ready](./admin-tasks/check-cluster-health.md#when-an-alpha-isnt-ready).
 - **`shutdown`** - Shutdown this node.
 - **`config`** - Alter the node's config.
 - **`removeNode`** - Remove a node from the cluster.
