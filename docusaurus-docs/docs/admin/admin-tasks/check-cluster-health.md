@@ -32,6 +32,18 @@ readinessProbe:
 ```
 
 :::note
+If TLS is enabled on the Alpha, this example fails. Kubernetes' built-in `grpc` probes have no TLS or authentication options, so they can't connect to a gRPC port that requires TLS. On a TLS cluster, use an `httpGet` readiness probe on `/health` with `scheme: HTTPS` instead:
+
+```yaml
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+    scheme: HTTPS
+```
+:::
+
+:::note
 In v25.5 and earlier, the gRPC health service always reports `SERVING`, whatever the Alpha's state.
 :::
 
