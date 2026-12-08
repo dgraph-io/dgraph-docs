@@ -12,6 +12,59 @@ Alpha exposes HTTP endpoints on port `8080` for monitoring and administration:
 
 The `/health` endpoint provides basic cluster health status. Use `/health?all` to get detailed information about all nodes.
 
+`/health` returns HTTP `503` while the Alpha isn't ready to serve requests. See [When an Alpha isn't ready](#when-an-alpha-isnt-ready). To check only that the process is up, use `/health?live`, which skips the readiness check.
+
+## gRPC health service
+
+Alpha serves the standard gRPC health service, `grpc.health.v1.Health`, on its gRPC port (`9080`). It reports the same readiness as `/health`:
+
+- `SERVING` when the Alpha accepts requests.
+- `NOT_SERVING` while the Alpha isn't ready to serve requests. See [When an Alpha isn't ready](#when-an-alpha-isnt-ready).
+
+Kubernetes gRPC probes, Envoy, and client-side gRPC health checking can all use it. Query the overall server status, which is the empty service name.
+
+Use the gRPC health service for readiness probes only. If you use it for a liveness probe, a long snapshot or restore can make Kubernetes restart the Alpha before it finishes. For liveness, use the HTTP `/health?live` endpoint.
+
+```yaml
+readinessProbe:
+  grpc:
+    port: 9080
+```
+
+:::note
+If TLS is enabled on the Alpha, this example fails. Kubernetes' built-in `grpc` probes have no TLS or authentication options, so they can't connect to a gRPC port that requires TLS. On a TLS cluster, use an `httpGet` readiness probe on `/health` with `scheme: HTTPS` instead:
+
+```yaml
+readinessProbe:
+  httpGet:
+    path: /health
+    port: 8080
+    scheme: HTTPS
+```
+:::
+
+:::note
+In v25.5 and earlier, the gRPC health service always reports `SERVING`, whatever the Alpha's state.
+:::
+
+## When an Alpha isn't ready
+
+An Alpha rejects client requests while:
+
+- it is starting up,
+- it is applying a snapshot from its group leader,
+- it is in draining mode, set by the `draining` mutation or `/admin/draining`,
+- it is restoring a backup, or
+- it is importing an external snapshot.
+
+During an import, a `draining(enable: false)` mutation ends draining mode and the Alpha accepts requests again, even though the import is still running. Use it to bring back an Alpha whose import has stopped.
+
+In these states, `/health` returns `503` and the gRPC health service reports `NOT_SERVING`. gRPC requests fail with status code `Unavailable`. The error message says why, for example that the server isn't ready or is in draining mode. The Alpha rejects the request before doing any work, so the request has no effect. Clients can safely retry it, on the same Alpha or another one.
+
+:::note
+In v25.5 and earlier, these requests fail with status code `Unknown` instead of `Unavailable`. The error messages are the same.
+:::
+
 ## GraphQL Admin API
 
 You can query the `/admin` GraphQL endpoint to get detailed health information about all servers in the cluster:
