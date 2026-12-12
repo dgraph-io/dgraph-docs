@@ -11,7 +11,7 @@ The official Dgraph Java client communicates with the server using [gRPC](https:
 Via Gradle:
 
 ```groovy
-implementation 'io.dgraph:dgraph4j:25.0.0'
+implementation 'io.dgraph:dgraph4j:25.1.0'
 ```
 
 Via Maven:
@@ -20,7 +20,7 @@ Via Maven:
 <dependency>
   <groupId>io.dgraph</groupId>
   <artifactId>dgraph4j</artifactId>
-  <version>25.0.0</version>
+  <version>25.1.0</version>
 </dependency>
 ```
 
