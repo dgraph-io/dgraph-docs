@@ -398,14 +398,63 @@ If another client were to perform another transaction concurrently affecting the
 {
   "errors": [
     {
-      "code": "Error",
-      "message": "Transaction has been aborted. Please retry."
+      "message": "rpc error: code = Aborted desc = conflict: Transaction has been aborted. Please retry. Another transaction committed to one of the same keys. The conflicting key cannot be identified: it may be the data key written directly, or an index or count key derived from it. On an @upsert predicate the uid is excluded, so any two transactions writing the same value conflict",
+      "extensions": {
+        "code": "ErrorInvalidRequest",
+        "domain": "dgraph.io",
+        "reason": "conflict"
+      }
     }
   ]
 }
 ```
 
 In this case, it should be up to the user of the client to decide if they wish to retry the transaction.
+
+The `extensions` of the error name the category that describes why the commit
+aborted, so a client can react appropriately. `reason` is the category, and
+`domain` is `dgraph.io`, which marks the reason as a Dgraph abort category. The
+`reason` is one of:
+
+| Code             | Meaning                                                                                   |
+| ---------------- | ----------------------------------------------------------------------------------------- |
+| `conflict`       | Write-write conflict with another concurrent transaction. Retrying typically succeeds.    |
+| `stale-startts`  | The transaction's start timestamp is older than the oldest timestamp the server can still validate against — after a Zero leader change, or when Zero trims its conflict map at a snapshot. Retry with a fresh transaction. |
+| `predicate-move` | A predicate the transaction wrote is being moved between groups so commits on it are blocked, or it finished moving mid-transaction. Retry after the move completes. |
+
+For example, a blocked predicate move reports
+`predicate-move: Transaction has been aborted. Please retry. Commits on predicate <name> are blocked due to predicate move`.
+
+:::caution[Read `extensions.reason`, not the message]
+Treat the presence of an error response as the signal that the commit aborted,
+and read the category from `extensions.reason`. Message text differs per
+category and is not a stable contract — it may be reworded or extended between
+releases, and it is considerably longer than the examples here.
+
+The `message` also carries the category, as a `"<code>: <detail>"` prefix, but
+not at the start of the string: the HTTP layer renders the underlying gRPC error,
+so an `rpc error: code = Aborted desc = ` preamble comes first. A server that
+reports categories but predates `extensions.reason` has the category only there.
+Search for it within the message as a fallback for such a server, rather than
+anchoring to the beginning.
+:::
+
+:::note[Not every abort has a category]
+Some aborts carry no category, deliberately: where the server cannot map a cause
+onto one of the codes above, it sends the explanation alone, with no `reason` in
+`extensions`, rather than borrowing a code that would imply the wrong remedy.
+Treat a missing or unrecognized category as *unknown* rather than failing to parse.
+
+This covers aborts from **older servers**, which do not categorize at all, and
+causes a **current** server declines to categorize — for example a transaction
+already aborted out of band by a schema change or the idle-transaction reaper, or
+a predicate no group currently serves. An uncategorized abort does not mean your
+server is out of date.
+:::
+
+See [abort reasons](./index.md#abort-reasons) for what a `conflict` can and cannot
+tell you — in particular, why an index, count or `@upsert` key derived from the
+data you wrote may be the one that actually collided.
 
 ### Abort the Transaction
 
