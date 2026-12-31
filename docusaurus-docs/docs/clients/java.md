@@ -84,7 +84,7 @@ Once logged in, the client can perform all operations allowed for that user in t
 ## Handling aborted transactions
 
 When a commit aborts, the client throws a `TxnConflictException`. In addition to
-the full server message, the exception exposes the [abort reason](/clients#abort-reasons)
+the full server message, the exception exposes the [abort reason](./index.md#abort-reasons)
 as a typed `TxnConflictException.AbortReason`, so you can branch on *why* the
 commit aborted:
 
@@ -121,13 +121,17 @@ try {
 category, so the code above works unchanged against older Dgraph servers — and
 also against current ones, which deliberately leave some causes uncategorized
 rather than implying the wrong remedy (see
-[abort reasons](/clients#abort-reasons)). Always keep an `UNKNOWN` branch;
+[abort reasons](./index.md#abort-reasons)). Always keep an `UNKNOWN` branch;
 `getMessage()` still carries the explanation. An unrecognized category also
 degrades to `UNKNOWN`, so a newer server can add categories without breaking
 this code.
 
 `isRetryable()` remains available for code that only needs the retry/no-retry
 distinction.
+
+The client reads the category from the structured error detail when the server
+sends one, and from the prefix on the message otherwise, so the code above needs
+no change between server versions.
 
 ## Documentation
 

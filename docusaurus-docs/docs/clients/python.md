@@ -85,7 +85,7 @@ Once logged in, the client can perform all operations allowed for that user in t
 ## Handling aborted transactions
 
 When a commit aborts, the client raises `pydgraph.AbortedError`. In addition to
-the full server message, the error exposes the [abort reason](/clients#abort-reasons)
+the full server message, the error exposes the [abort reason](./index.md#abort-reasons)
 as a typed `pydgraph.AbortReason`, so you can branch on *why* the commit aborted:
 
 ```python
@@ -116,9 +116,13 @@ finally:
 reports no category, so the code above works unchanged against older Dgraph
 servers — and also against current ones, which deliberately leave some causes
 uncategorized rather than implying the wrong remedy (see
-[abort reasons](/clients#abort-reasons)). Always keep the `UNKNOWN` branch; the
+[abort reasons](./index.md#abort-reasons)). Always keep the `UNKNOWN` branch; the
 message still carries the explanation. An unrecognized category also degrades to
 `UNKNOWN`, so a newer server can add categories without breaking this code.
+
+The client reads the category from the structured error detail when the server
+sends one, and from the prefix on the message otherwise, so the code above needs
+no change between server versions.
 
 ## Documentation
 

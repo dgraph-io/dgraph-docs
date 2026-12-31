@@ -57,8 +57,7 @@ When a transaction is aborted, all its changes are discarded.  Transactions can 
 A write-write conflict is not the only reason a commit can abort. When Dgraph
 aborts a commit it reports a *category* describing why, so clients can decide
 how to react (for example, retry immediately versus back off). The category is
-carried as a `"<code>: <detail>"` prefix on the gRPC `ABORTED` status message
-(and on the HTTP error message), where `<code>` is one of:
+one of:
 
 - `conflict` — a write-write conflict with another concurrent transaction, as
   described above. Retrying the transaction typically succeeds.
@@ -70,32 +69,40 @@ carried as a `"<code>: <detail>"` prefix on the gRPC `ABORTED` status message
   groups so commits on it are blocked, or it finished moving while the
   transaction was open. Retrying once the move completes succeeds.
 
-The full message reads `<code>: Transaction has been aborted. Please retry. <detail>`.
-Every abort message, with or without a category, contains
+Dgraph reports the category in two forms on the same error:
+
+| Form | Over gRPC | Over HTTP |
+| ---- | --------- | --------- |
+| **Structured** | A `google.rpc.ErrorInfo` detail on the `ABORTED` status. Its `reason` is the category and its `domain` is `dgraph.io`. | `reason` and `domain` in the `extensions` of the JSON error. |
+| **Message prefix** | The status message reads `<code>: Transaction has been aborted. Please retry. <detail>`. | The same text, inside `message`. |
+
+Read the structured form. It is the category itself, so there is nothing to parse.
+The message prefix is kept so that existing clients keep working, and a server that
+reports categories but predates the structured form sends the prefix alone. Every
+abort message, with or without a category, contains
 `Transaction has been aborted. Please retry`, as it did before categories existed.
 
 :::note[Not every abort has a category]
-Some aborts carry **no** prefix, and that is deliberate. Where the server cannot
-map a cause onto one of the categories above, it sends the explanation without a
-code rather than borrowing one that would imply the wrong remedy. Clients report
-those as `UNKNOWN`.
+Some aborts carry **no** category, and that is deliberate. Where the server cannot
+map a cause onto one of the categories above, it sends the explanation with no
+structured reason and no prefix, rather than borrowing a code that would imply the
+wrong remedy. Clients report those as `UNKNOWN`.
 
 That covers aborts from **older servers**, which do not categorize at all, and
 also causes a **current** server declines to categorize — for example a
 transaction already aborted out of band by a schema change or the
-idle-transaction reaper, a cancelled or timed-out request, or a predicate no
-group currently serves. `UNKNOWN` therefore does not mean your server is out of
-date. The description still explains what happened; only the machine-readable
-category is absent.
+idle-transaction reaper, or a predicate no group currently serves. `UNKNOWN`
+therefore does not mean your server is out of date. The description still
+explains what happened; only the machine-readable category is absent.
 :::
 
 :::tip[Detect aborts by status code, not message text]
 Treat the gRPC `ABORTED` status code (or the HTTP error response) as the signal
-that a commit aborted, and the message as detail only. Message text differs per
-category and is not a stable contract — it may be reworded or extended between
-releases. The official clients all branch on the status code, and an
-unrecognized or absent prefix degrades to `UNKNOWN`, so a newer server can add
-categories without breaking an older client.
+that a commit aborted, and read the category from the structured reason. Treat
+the message as detail only: its text differs per category and is not a stable
+contract — it may be reworded or extended between releases. The official clients
+all branch on the status code, and an unrecognized or absent category degrades to
+`UNKNOWN`, so a newer server can add categories without breaking an older client.
 :::
 
 #### What a `conflict` can and cannot tell you
@@ -120,8 +127,13 @@ common source of surprising conflicts in upsert-heavy ingest.
 Reverse edges (`@reverse`) never cause conflicts, and predicates marked
 `@noconflict` are excluded from conflict detection entirely.
 
-The official [Go](/clients/go), [Java](/clients/java) and [Python](/clients/python)
-clients parse this category into a typed value; see those pages for the API.
+The official [Go](./go.md), [Java](./java.md) and [Python](./python.md)
+clients read this category into a typed value; see those pages for the API. They
+read the structured form when the server sends it and the message prefix
+otherwise, so the same client code works with both.
+
+Operators can see the same categories on the Alpha's abort counter; see
+[`dgraph_txn_aborts_total`](/admin/observability/metrics.md#health-metrics).
 
 
 ### In this section

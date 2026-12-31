@@ -86,7 +86,7 @@ Once logged in, the client can perform all operations allowed for that user in t
 ## Handling aborted transactions
 
 When a commit aborts, `Txn.Commit` (and `Txn.Mutate` or `Txn.Do` with mutations) returns
-`dgo.ErrAborted`. The transaction then reports the [abort reason](/clients#abort-reasons) as a
+`dgo.ErrAborted`. The transaction then reports the [abort reason](./index.md#abort-reasons) as a
 typed `dgo.AbortReason`, so you can branch on *why* the commit aborted:
 
 ```go
@@ -115,6 +115,9 @@ variable: a chained call such as `dc.NewTxn().Mutate(ctx, mu)` leaves no transac
 `AbortReason()` is `dgo.AbortReasonUnknown` whenever the server reports no category or one this
 client doesn't recognize, so the code above works unchanged against older Dgraph servers and newer
 ones that add categories. `AbortMessage()` returns the server's full message.
+
+The client reads the category from the structured error detail when the server sends one, and from
+the prefix on the message otherwise, so the code above needs no change between server versions.
 
 ## Documentation
 

@@ -88,9 +88,27 @@ Health metrics are only available for Dgraph Alpha server nodes.
  -------                          | -----------
  `dgraph_alpha_health_status`     | Value is 1 when the Alpha node is ready to accept requests; otherwise 0.
  `dgraph_max_assigned_ts`         | This shows the latest max assigned timestamp. All Alpha nodes within the same Alpha group should show the same timestamp if they are in sync.
- `dgraph_txn_aborts_total`        | Shows the total number of server-initiated transaction aborts that have occurred on the Alpha node.
+ `dgraph_txn_aborts_total`        | Shows the total number of server-initiated transaction aborts that have occurred on the Alpha node, by `reason`. See the note below this table.
  `dgraph_txn_commits_total`       | Shows the total number of successful commits that have occurred on the Alpha node.
  `dgraph_txn_discards_total`      | Shows the total number of client-initiated transaction discards that have occurred on the Alpha node. This is incremented when the client calls for a transaction discard, such as using the Dgraph Go client's `txn.Discard` function.
+
+:::note[Aborts are counted by reason]
+`dgraph_txn_aborts_total` carries a `reason` label, so it is one time series per
+[abort reason](/clients/index.md#abort-reasons):
+
+ `reason`          | Counts
+ --------          | ------
+ `conflict`        | Write-write conflicts with another transaction.
+ `stale-startts`   | Transactions whose start timestamp was too old for Zero to validate.
+ `predicate-move`  | Commits on a predicate that was being moved between groups, or that moved while the transaction was open.
+ `unknown`         | Aborts with no category: causes the server does not categorize, and aborts decided by a Zero that does not report categories.
+
+A series appears once the first abort with that reason has been counted, so a
+reason that has not occurred yet has no series. Use
+`sum(dgraph_txn_aborts_total)` for the total across reasons, and
+`sum by (reason) (rate(dgraph_txn_aborts_total[5m]))` to see which cause is
+driving aborts.
+:::
 
 ## Memory metrics
 
